@@ -6,8 +6,6 @@ const pct = value => (value * 100).toFixed(1) + "%";
 const escape = value => String(value).replace(/[&<>"']/g, character => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[character]);
-const translated = Object.fromEntries(("AL 阿拉巴马,AK 阿拉斯加,AZ 亚利桑那,AR 阿肯色,CA 加利福尼亚,CO 科罗拉多,CT 康涅狄格,DE 特拉华,DC 哥伦比亚特区,FL 佛罗里达,GA 佐治亚,HI 夏威夷,ID 爱达荷,IL 伊利诺伊,IN 印第安纳,IA 艾奥瓦,KS 堪萨斯,KY 肯塔基,LA 路易斯安那,ME 缅因,MD 马里兰,MA 马萨诸塞,MI 密歇根,MN 明尼苏达,MS 密西西比,MO 密苏里,MT 蒙大拿,NE 内布拉斯加,NV 内华达,NH 新罕布什尔,NJ 新泽西,NM 新墨西哥,NY 纽约,NC 北卡罗来纳,ND 北达科他,OH 俄亥俄,OK 俄克拉何马,OR 俄勒冈,PA 宾夕法尼亚,RI 罗得岛,SC 南卡罗来纳,SD 南达科他,TN 田纳西,TX 得克萨斯,UT 犹他,VT 佛蒙特,VA 弗吉尼亚,WA 华盛顿,WV 西弗吉尼亚,WI 威斯康星,WY 怀俄明,PR 波多黎各").split(",").map(pair => pair.split(" ")));
-const aliases = { CA: "加州", TX: "德州", FL: "佛州", NY: "纽约州", DC: "华盛顿特区" };
 const colors = {
   wait: ["#182c3c", "#23515a", "#2c7b79", "#3b9e94", "#70cfc0"],
   supply: ["#352e2c", "#654837", "#8e5d3e", "#bd8050", "#e8aa70"],
@@ -44,12 +42,12 @@ addEventListener("hashchange", switchPage);
 switchPage();
 
 function entityLabel(item, kind) {
-  return kind === "state" ? translated[item.code] + " · " + item.code : item.name;
+  return kind === "state" ? item.name + " · " + item.code : item.name;
 }
 function entityText(item, kind) {
   const label = entityLabel(item, kind);
-  if (kind === "opo") return label + " · 回收 " + fmt(item.recovered) + " 枚";
-  return label + (item.wait == null ? " · SRTR 未列中心" : " · " + fmt(item.wait) + " 项等候登记");
+  if (kind === "opo") return label + " · " + fmt(item.recovered) + " kidneys recovered";
+  return label + (item.wait == null ? " · No center listed in the SRTR report" : " · " + fmt(item.wait) + " waitlist registrations");
 }
 function svg(tag, attributes) {
   const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -103,7 +101,7 @@ function buildMap() {
   }
   for (const county of data.shared) {
     const area = svg("path", { d: county.shape, fill: "url(#shared-pattern)", class: "shared-shape" });
-    const label = county.name + " · 共享服务区 " + county.agencies.join(" / ");
+    const label = county.name + " · Shared service area " + county.agencies.join(" / ");
     area.addEventListener("pointermove", event => showTip(event, label));
     area.addEventListener("pointerleave", () => { tooltip.hidden = true; });
     const title = svg("title", {});
@@ -114,14 +112,14 @@ function buildMap() {
 }
 
 function legend(type) {
-  const title = type === "wait" ? "等候登记" : "回收供移植";
+  const title = type === "wait" ? "Waitlist registrations" : "Recovered for transplant";
   const entries = bounds[type].map((floor, index) => {
     const ceiling = bounds[type][index + 1];
     const range = ceiling != null ? fmt(floor) + "–" + fmt(ceiling - 1) : fmt(floor) + "+";
     return '<i title="' + range + '" style="background:' + colors[type][index] + '"></i>';
   });
   return '<span class="legend-item"><strong>' + title + '</strong><span class="legend-steps" role="img" aria-label="' +
-    title + '色阶，起点 ' + bounds[type].map(fmt).join("、") + '">' + entries.join("") + '</span> ' + fmt(bounds[type].at(-1)) + '+</span>';
+    title + ' color scale. Bins start at ' + bounds[type].map(fmt).join(", ") + '">' + entries.join("") + '</span> ' + fmt(bounds[type].at(-1)) + '+</span>';
 }
 
 function renderMap() {
@@ -144,8 +142,8 @@ function renderMap() {
     node.setAttribute("aria-pressed", String(matching));
   }
   $("#map-legend").innerHTML = mode === "supply" ?
-    legend("supply") + '<span><i class="shared-swatch"></i> 共享县</span>' :
-    legend("wait") + (mode === "both" ? '<span><i class="dot amber"></i> OPO 圆点 · 面积对应回收量</span>' : '<span>按中心所在州 · 2025 年末</span>');
+    legend("supply") + '<span><i class="shared-swatch"></i> Shared counties</span>' :
+    legend("wait") + (mode === "both" ? '<span><i class="dot amber"></i> OPO circles sized by recovery volume</span>' : '<span>By transplant center state · Year-end 2025</span>');
 }
 function currentRanking() {
   return mode === "supply" ? data.oposRanked : data.statesRanked;
@@ -160,12 +158,9 @@ function row(entry, barMax) {
 function renderSide() {
   const query = search.value.trim().toLowerCase();
   if (query) {
-    const matches = [...data.statesRanked, ...data.oposRanked].filter(({ kind, item }) => {
-      const fields = [item.code, item.name, item.city, item.state];
-      if (kind === "state") fields.push(translated[item.code], aliases[item.code]);
-      return fields.some(value => value?.toLowerCase().includes(query));
-    });
-    side.innerHTML = '<h2>搜索结果</h2><p>' + (matches.length ? matches.length + " 项匹配" : "没有匹配的州或 OPO。") +
+    const matches = [...data.statesRanked, ...data.oposRanked].filter(({ item }) =>
+      [item.code, item.name, item.city, item.state].some(value => value?.toLowerCase().includes(query)));
+    side.innerHTML = '<h2>Search Results</h2><p>' + (matches.length ? matches.length + (matches.length === 1 ? " match" : " matches") : "No matching state or OPO.") +
       '</p><ul class="result-list">' + matches.map(entry => row(entry)).join("") + '</ul>';
     return;
   }
@@ -173,28 +168,28 @@ function renderSide() {
     const ranking = currentRanking().filter(entry => entry.item.wait != null || entry.kind === "opo");
     const max = ranking[0].item.wait ?? ranking[0].item.recovered;
     const supply = mode === "supply";
-    side.innerHTML = '<h2>' + (supply ? "OPO 回收量排名" : "等候登记排名") + '</h2><p>' +
-      (supply ? "2025 全年 · 55 家 OPO" : "2025 年末 · 按登记中心州别") + '</p><ol class="rank-list ' +
+    side.innerHTML = '<h2>' + (supply ? "Kidney Recovery by OPO" : "Waitlist Registrations by State") + '</h2><p>' +
+      (supply ? "2025 · 55 OPOs" : "Year-end 2025 · By transplant center state") + '</p><ol class="rank-list ' +
       (supply ? "supply" : "") + '">' + ranking.map(entry => row(entry, max)).join("") + '</ol>';
     return;
   }
   const { kind, code } = selected;
   const item = (kind === "state" ? data.stateByCode : data.opoByCode).get(code);
-  const back = '<button type="button" class="action small" data-clear="true">返回排名</button>';
+  const back = '<button type="button" class="action small" data-clear="true">Back to rankings</button>';
   if (kind === "state") {
     const centerRows = (item.centers ?? []).map(center => "<li><span>" + escape(center[1] || center[0]) +
       "</span><b>" + fmt(center[2]) + "</b></li>").join("");
-    side.innerHTML = back + '<h2>' + escape(entityLabel(item, kind)) + '</h2><p>' + escape(item.name) +
-      '</p>' + (item.wait == null ? '<p>这份 SRTR 报表未列该地的肾移植中心。</p>' :
-        '<dl class="fact-grid"><dt>年末等候登记</dt><dd>' + fmt(item.wait) + '</dd><dt>全年新增登记</dt><dd>' +
-        fmt(item.new) + '</dd><dt>报告中心</dt><dd>' + fmt(item.centers.length) +
-        '</dd></dl><h3>各中心年末等候登记</h3><ul class="center-list">' + centerRows + '</ul>');
+    side.innerHTML = back + '<h2>' + escape(entityLabel(item, kind)) + '</h2><p>2025 waitlist data</p>' +
+      (item.wait == null ? '<p>The SRTR report lists no kidney transplant centers here.</p>' :
+        '<dl class="fact-grid"><dt>Year-end waitlist registrations</dt><dd>' + fmt(item.wait) + '</dd><dt>New registrations in 2025</dt><dd>' +
+        fmt(item.new) + '</dd><dt>Reporting centers</dt><dd>' + fmt(item.centers.length) +
+        '</dd></dl><h3>Year-end waitlist by center</h3><ul class="center-list">' + centerRows + '</ul>');
   } else {
     side.innerHTML = back + '<h2>' + escape(item.name) + '</h2><p>' + escape([code, item.city, item.state].join(" · ")) +
-      '</p><dl class="fact-grid"><dt>回收供移植</dt><dd>' + fmt(item.recovered) + '</dd><dt>已用于移植</dt><dd>' +
-      fmt(item.used) + '</dd><dt>未用于移植</dt><dd>' + fmt(item.unused) + '</dd><dt>未移植占回收量</dt><dd>' +
-      pct(item.unused / item.recovered) + '</dd><dt>报告服务县及同级辖区</dt><dd>' + fmt(item.countyCount) +
-      '</dd></dl><p><a href="https://srtr.hrsa.gov/report/opo/' + code.toLowerCase() + '" target="_blank" rel="noopener">查看 SRTR 机构报告</a></p>';
+      '</p><dl class="fact-grid"><dt>Recovered for transplant</dt><dd>' + fmt(item.recovered) + '</dd><dt>Transplanted</dt><dd>' +
+      fmt(item.used) + '</dd><dt>Not transplanted</dt><dd>' + fmt(item.unused) + '</dd><dt>Share not transplanted</dt><dd>' +
+      pct(item.unused / item.recovered) + '</dd><dt>Counties and county equivalents served</dt><dd>' + fmt(item.countyCount) +
+      '</dd></dl><p><a href="https://srtr.hrsa.gov/report/opo/' + code.toLowerCase() + '" target="_blank" rel="noopener">View SRTR OPO report</a></p>';
   }
 }
 function select(kind, code) {
@@ -304,14 +299,14 @@ async function load() {
     $("#total-wait").textContent = fmt(data.states.reduce((sum, item) => sum + (item.wait ?? 0), 0));
     $("#total-recovered").textContent = fmt(data.national.recovered);
     $("#total-unused").textContent = pct(data.national.unused / data.national.recovered);
-    $("#unused-caption").textContent = fmt(data.national.unused) + " 枚 · 占回收供移植肾脏";
+    $("#unused-caption").textContent = fmt(data.national.unused) + " kidneys in 2025";
     buildMap();
     renderMap();
     renderSide();
     $("#map-loading").hidden = true;
     for (const button of downloadButtons) button.disabled = false;
   } catch (error) {
-    $("#map-loading").textContent = "地图数据未能加载，请重新载入页面。";
+    $("#map-loading").textContent = "Map data could not load. Reload the page to try again.";
     console.error(error);
   }
 }

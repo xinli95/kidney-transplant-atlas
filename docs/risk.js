@@ -1,8 +1,8 @@
 const horizon = 72;
 const series = [
-  { key: "nonuse", name: "未使用", color: "#ffbf7a" },
-  { key: "placement", name: "接受安置", color: "#71d9cc" },
-  { key: "pending", name: "仍在报价流程", color: "#a8b6cd" },
+  { key: "nonuse", name: "Nonuse", color: "#ffbf7a" },
+  { key: "placement", name: "Placement", color: "#71d9cc" },
+  { key: "pending", name: "Still being offered", color: "#a8b6cd" },
 ];
 const scenarios = {
   difficult: {
@@ -18,7 +18,7 @@ const scenarios = {
     offers: [[3, "review"], [6, "review"], [12, "decline"], [17, "review"], [22, "review"], [34, "review"]],
   },
 };
-const text = { decline: "移植中心拒绝报价", review: "移植中心表示继续评估", clamp: "血管阻断，开始累计冷缺血时间", start: "启动配型并收集供体基线特征" };
+const text = { decline: "Transplant center declined the offer", review: "Transplant center continued evaluating the offer", clamp: "Cross-clamp started the cold ischemia clock", start: "Match run started and baseline donor data were recorded" };
 const hours = Array.from({ length: horizon + 1 }, (_, hour) => hour);
 const $ = selector => document.querySelector(selector);
 let timer;
@@ -68,11 +68,11 @@ function plot(scenario, current, flaggedAt, estimates) {
   const marker = (hour, color, dash, label, position) =>
     '<path d="M' + x(hour) + ',46V236" stroke="' + color + '" stroke-dasharray="' + dash + '"/>' +
     '<text x="' + (x(hour) + 3) + '" y="' + position + '" fill="' + color + '">' + label + '</text>';
-  return '<svg viewBox="0 0 705 270" role="img" aria-label="合成案例竞争结局概率，显示到当前回放时间">' +
+  return '<svg viewBox="0 0 705 270" role="img" aria-label="Competing outcome probabilities for a synthetic case, through the current playback time">' +
     '<rect x="58" y="46" width="' + (x(current) - 58) + '" height="190" fill="#152734"/>' +
     '<g fill="#a9bac7" font-size="12" font-family="system-ui,sans-serif">' + grid + xlabels +
-    marker(scenario.clamp, "#a7bac5", "4 5", "阻断", 26) +
-    (flaggedAt == null ? "" : marker(flaggedAt, "#ffbf7a", "4 4", "首次满足示意规则", 42)) +
+    marker(scenario.clamp, "#a7bac5", "4 5", "Cross-clamp", 26) +
+    (flaggedAt == null ? "" : marker(flaggedAt, "#ffbf7a", "4 4", "First flag", 42)) +
     '<path d="M' + x(current) + ',46V236" stroke="#c9d8e4" stroke-opacity=".55" stroke-dasharray="2 4"/>' +
     curves + '</g></svg>';
 }
@@ -83,25 +83,25 @@ function render() {
   const estimates = hours.map(hour => probabilities(scenario, hour));
   const values = estimates[current];
   const flaggedAt = estimates.findIndex(({ nonuse, placement }, hour) => hour <= current && nonuse > 0.25 && placement < 0.4);
-  $("#risk-hour").textContent = current + " / " + horizon + " 小时";
-  $("#risk-time").setAttribute("aria-valuetext", current + " 小时");
+  $("#risk-hour").textContent = current + " / " + horizon + " hr";
+  $("#risk-time").setAttribute("aria-valuetext", current + " hr");
   $("#risk-stats").innerHTML = series.map(({ key, name, color }) => '<div class="risk-stat" style="--series:' + color + '">' + name +
     '<strong>' + (100 * values[key]).toFixed(1) + '%</strong></div>').join("");
   $("#risk-plot").innerHTML = plot(scenario, current, flaggedAt === -1 ? null : flaggedAt, estimates);
-  $("#risk-stage").textContent = values.postClamp ? "阻断后 · CEM" : "配型基线 · BFM";
-  $("#risk-facts").innerHTML = '<dt>合成 KDPI</dt><dd>' + scenario.kdpi + '%</dd><dt>冷缺血时间（CIT）</dt><dd>' +
-    (values.postClamp ? values.coldHours + " 小时" : "尚未阻断") + '</dd><dt>已收到的拒绝回复</dt><dd>' +
-    values.declines + '</dd><dt>继续评估回复</dt><dd>' + values.reviews + '</dd>';
-  const flag = flaggedAt === -1 ? "尚未满足示意规则" : "首次满足示意规则 · 第 " + flaggedAt + " 小时";
-  $("#risk-flag").innerHTML = '<strong>' + flag + '</strong><br>论文示例阈值为未使用 &gt; 25%，且安置 &lt; 40%。';
+  $("#risk-stage").textContent = values.postClamp ? "Post-clamp · CEM" : "Baseline · BFM";
+  $("#risk-facts").innerHTML = '<dt>Synthetic KDPI</dt><dd>' + scenario.kdpi + '%</dd><dt>Cold ischemia time (CIT)</dt><dd>' +
+    (values.postClamp ? values.coldHours + " hr" : "Before cross-clamp") + '</dd><dt>Declined offers</dt><dd>' +
+    values.declines + '</dd><dt>Review responses</dt><dd>' + values.reviews + '</dd>';
+  const flag = flaggedAt === -1 ? "Example thresholds not yet met" : "First flag at hour " + flaggedAt;
+  $("#risk-flag").innerHTML = '<strong>' + flag + '</strong><br>The paper’s example rule flags nonuse &gt; 25% and placement &lt; 40%.';
   const events = [[0, "start"], [scenario.clamp, "clamp"], ...scenario.offers].sort(([a], [b]) => a - b);
   $("#risk-events").innerHTML = events.map(([hour, key]) =>
-    '<li' + (hour > current ? ' class="pending"' : '') + '><time>' + hour + ' 小时</time>' + text[key] + '</li>').join("");
+    '<li' + (hour > current ? ' class="pending"' : '') + '><time>' + hour + ' hr</time>' + text[key] + '</li>').join("");
 }
 export function pauseRisk() {
   clearInterval(timer);
   timer = undefined;
-  $("#risk-play").textContent = "播放";
+  $("#risk-play").textContent = "Play";
 }
 export function initRisk() {
   const slider = $("#risk-time");
@@ -116,7 +116,7 @@ export function initRisk() {
       slider.value = 0;
       render();
     }
-    $("#risk-play").textContent = "暂停";
+    $("#risk-play").textContent = "Pause";
     timer = setInterval(() => {
       slider.value = Number(slider.value) + 1;
       render();
