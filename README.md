@@ -6,7 +6,7 @@ An interactive U.S. kidney transplant atlas using public data from the Scientifi
 
 - **Waitlist.** Explore year-end 2025 waitlist registrations by state and transplant center. The 100,918 registrations may include people listed at more than one center. State counts reflect where patients are listed.
 - **Supply.** Explore 30,393 kidneys recovered for transplant by 55 organ procurement organizations (OPOs) in 2025, including the share ultimately not transplanted. The map shows historical activity by donation service area.
-- **Risk Replay.** Follow synthetic offer responses and cold ischemia time to see how illustrative probabilities of placement, nonuse, and still being offered evolve. The probabilities use untrained, uncalibrated parameters and are for research demonstration only.
+- **Risk Replay.** Follow synthetic offer responses and cold ischemia time to see how illustrative probabilities of placement, nonuse, and still being offered evolve. The two models were fit to synthetic data and demonstrate the method without clinical validation.
 
 ## Run locally
 
@@ -54,8 +54,26 @@ node tools/compile_map.cjs work/atlas-raw.json work/counties.json work/d3.cjs wo
 
 The data extraction script validates the source dates, row counts, national totals, and OPO sums for these workbooks. When updating the reporting year, verify the source fields and update the on-site labels.
 
-## Integrate a research model
+## Risk Replay model
 
-[The replay code](docs/risk.js) uses only the synthetic offer responses observed by the selected time. It shows illustrative outcome probabilities by hour 72 of the match run, conditional on the kidney still being offered at the selected time.
+[The replay](docs/risk.js) shows two views of the same synthetic match run.
 
-A research implementation requires authorized OPTN match-run, organ, and event records, plus verified weights or a reproducible training procedure. After backtesting and calibration on recent match runs, an authorized backend can provide the model version, prediction time, horizon, and all three outcome probabilities. The public atlas uses aggregate data and synthetic cases. [SRTR research data requests](https://srtr.hrsa.gov/requesting-data/data-requests/)
+- **Conditional forecast.** Given that the kidney is still being offered at the selected hour, what is the probability of placement, nonuse, or continued offering by hour 72?
+- **Cumulative nonuse.** What probability of nonuse has accrued since match run start through the selected hour? The dashed curve includes nonuse before cross-clamp and weights the post-clamp contribution by the probability of reaching cross-clamp while still being offered.
+
+[The inference module](docs/risk-model.js) combines hourly probabilities from two regularized multinomial logistic regressions. For each interval, the probability of an event contributes to its cumulative incidence after multiplication by the probability of still being offered at the start of that interval. Placement means final acceptance during the match run.
+
+The baseline regression fits each at-risk hour using only information available at match run start. For kidneys that reach an in-run cross-clamp, the post-clamp model uses time since clamp as its clock and one snapshot of the number of responses, the fraction of modeled responses that were declines, and elapsed time at cross-clamp. Later responses appear for context. If cross-clamp already occurred at match run start, the baseline model uses the cold ischemia time already accrued. Each synthetic training kidney leaves the risk set after placement, nonuse, or censoring.
+
+### Rebuild and test the synthetic model
+
+[The training script](tools/train_risk_model.py) generates 16,000 synthetic kidneys by default and fits both models with a fixed random seed. The fitted coefficients are checked in at [docs/data/risk-model.js](docs/data/risk-model.js), so the static site runs without Python or an inference service. From the repository root:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install 'scikit-learn==1.7.2'
+.venv/bin/python tools/train_risk_model.py
+node --test tools/test_risk.mjs
+```
+
+The synthetic training assumptions define the illustrative relationships in the replay. A research implementation for real match runs requires authorized OPTN donor, cross-clamp, offer, and final-disposition data, plus independent backtesting and calibration. [Köse et al. research paper](https://doi.org/10.1287/msom.2025.0444) · [SRTR research data requests](https://srtr.hrsa.gov/requesting-data/data-requests/)
