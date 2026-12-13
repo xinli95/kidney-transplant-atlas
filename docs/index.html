@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="探索美国各州的肾移植等候名单和各 OPO 的历史供肾数据，并回放动态未使用风险的合成案例。">
+  <meta name="theme-color" content="#0b141d">
+  <title>Kidney Atlas · 美国肾移植地图</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-inner">
+      <a class="brand" href="#map"><span class="mark" aria-hidden="true">✦</span>Kidney Atlas</a>
+      <nav aria-label="主要导航">
+        <a href="#map" data-tab="map">移植地图</a>
+        <a href="#risk" data-tab="risk">风险模拟</a>
+        <a href="#sources" data-tab="sources">数据与方法</a>
+      </nav>
+      <span class="mast-source">OPTN / SRTR</span>
+    </div>
+  </header>
+  <main>
+    <section id="map-page" class="page" aria-labelledby="map-heading">
+      <div class="hero">
+        <div><p class="eyebrow"><span class="indicator"></span> 美国公开统计 · 2025</p><h1 id="map-heading">美国肾移植地图</h1><p class="subtitle">查看肾移植等候登记集中在哪些州，以及各 OPO 回收了多少供移植的肾脏。</p></div>
+      </div>
+      <div class="metrics" aria-label="全国概况">
+        <div class="metric"><p><i class="dot teal"></i> 等候名单登记</p><strong id="total-wait">—</strong><span>2025 年末 · 按移植中心汇总</span></div>
+        <div class="metric"><p><i class="dot amber"></i> 回收的供移植肾脏</p><strong id="total-recovered">—</strong><span>2025 全年 · 已故捐献</span></div>
+        <div class="metric"><p>回收后未用于移植</p><strong id="total-unused">—</strong><span id="unused-caption">2025 全年 · 按肾脏计</span></div>
+      </div>
+      <div class="dashboard">
+        <section class="panel map-card" aria-label="美国互动地图">
+          <div class="map-head">
+            <div class="segments" role="group" aria-label="地图图层">
+              <button type="button" data-mode="both" aria-pressed="true">供需总览</button>
+              <button type="button" data-mode="wait" aria-pressed="false">患者分布</button>
+              <button type="button" data-mode="supply" aria-pressed="false">供肾分布</button>
+            </div>
+            <div class="zoom" role="group" aria-label="地图缩放">
+              <button type="button" id="zoom-in" aria-label="放大">+</button><button type="button" id="zoom-out" aria-label="缩小">−</button><button type="button" id="zoom-reset" aria-label="重置地图" title="重置地图">⌂</button>
+            </div>
+          </div>
+          <div class="map-stage" id="map-stage">
+            <svg id="atlas" viewBox="0 0 900 552" aria-label="美国分州等候登记与 OPO 供肾地图">
+              <title>美国肾移植地图</title>
+              <defs><pattern id="shared-pattern" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" stroke="#e3ad6b" stroke-width="2" opacity=".65"/></pattern></defs>
+              <g id="map-content">
+                <g id="state-shapes"></g><g id="opo-shapes"></g><g id="shared-shapes"></g>
+                <g id="state-labels" aria-hidden="true"></g><g id="opo-pins"></g>
+              </g>
+            </svg>
+            <p id="map-loading" role="status">正在载入 SRTR 数据…</p>
+            <div id="map-tooltip" class="tooltip" role="tooltip" hidden></div>
+          </div>
+          <div class="map-foot" id="map-legend"></div>
+        </section>
+        <aside class="panel side" aria-label="查找、排名与详情">
+          <label class="search"><span aria-hidden="true">⌕</span><input id="atlas-search" type="search" aria-label="搜索州或 OPO" placeholder="搜索州名、州缩写或 OPO"></label>
+          <div id="side-content" aria-live="polite"></div>
+        </aside>
+      </div>
+      <div class="map-notes"><span>等候名单按登记中心所在地统计，跨中心登记可能重复。供给显示历史回收量。</span><a href="#sources">查看统计口径和下载数据</a></div>
+    </section>
+
+    <section id="risk-page" class="page" aria-labelledby="risk-heading" hidden>
+      <div class="hero"><div><p class="eyebrow"><span class="indicator amber"></span> 合成案例 · 研究原型</p><h1 id="risk-heading">动态未使用风险</h1><p class="subtitle">回放合成配型流程，查看报价回复出现及阻断开始后，竞争结局的示意概率如何更新。</p></div></div>
+      <div class="risk-note">仅用于展示研究方法。曲线由自定义示意参数生成，未经训练或校准。请勿用于真实供肾评分或分配。</div>
+      <div class="risk-layout">
+        <section class="panel risk-chart-panel" aria-label="风险曲线与时间控制">
+          <div class="risk-chart-top"><div><h2>配型流程回放</h2><p>给定该肾脏仍在报价流程中，距本次配型启动第 72 小时的结局概率。</p></div><label class="select-field">合成案例<select id="scenario" aria-label="合成案例"><option value="difficult">连续拒绝 · 较难安置</option><option value="mixed">报价反馈不一</option><option value="favorable">早期积极反馈</option></select></label></div>
+          <div class="risk-stats" id="risk-stats"></div>
+          <div id="risk-plot" class="risk-plot"></div>
+          <div class="timeline-controls"><button type="button" class="action" id="risk-play">播放</button><label for="risk-time">配型启动后 <strong id="risk-hour"></strong></label><input type="range" min="0" max="72" step="1" value="22" id="risk-time"></div>
+        </section>
+        <aside class="panel event-panel">
+          <p id="risk-stage" class="eyebrow"></p><h2>报价进程</h2><dl id="risk-facts" class="fact-grid"></dl>
+          <div id="risk-flag" class="risk-note"></div>
+          <ol id="risk-events" class="events"></ol>
+        </aside>
+      </div>
+      <div class="panel risk-method">
+        <h2>从模拟接入研究模型</h2>
+        <p>Köse 等人将接受安置和未使用视为竞争结局。模型先读取配型启动时的供体和地理特征，在配型过程中发生阻断时切换到阻断后模型，纳入冷缺血时间及报价响应。安置对应配型流程中的最终接受，最终移植结局另行记录。</p>
+        <p>实际接入需要授权的 OPTN 逐次报价与回复时间、阻断时间、捐献和最终去向记录，以及可验证的模型权重或重新训练结果。论文使用 2016 年 1 月至 2021 年 9 月的数据；上线前应使用较新的配型记录进行回测和校准。</p>
+        <a href="https://doi.org/10.1287/msom.2025.0444" target="_blank" rel="noopener">Köse et al. (2026) · 论文</a>
+      </div>
+    </section>
+
+    <section id="sources-page" class="page" aria-labelledby="sources-heading" hidden>
+      <div class="hero"><div><p class="eyebrow"><span class="indicator"></span> 来源 · 统计口径</p><h1 id="sources-heading">数据与方法</h1><p class="subtitle">两套官方报表、两种地理口径，同一张探索地图。</p></div></div>
+      <div class="source-grid">
+        <article class="panel source-card"><p class="eyebrow">患者分布 · PSR</p><h2>肾移植中心等候名单</h2><p>使用 2026 年 7 月发布的全国肾移植中心汇总表 B1。按登记中心所在州汇总 2025 年 12 月 31 日仍在名单上的登记，另提供 2025 年新增登记数。覆盖 235 个中心；同一人可在多个中心登记，地点也可能与住址不同。</p><div class="source-links"><a href="https://srtr.hrsa.gov/Archives/PSRdownloads/csrs_tables/csrs_final_tables_2605_KI.xls" target="_blank" rel="noopener">SRTR 原表</a><a href="https://srtr.hrsa.gov/transplant-professionals/program-specific-report/technical-methods-for-the-program-specific-reports/" target="_blank" rel="noopener">PSR 统计方法</a><button type="button" class="action" data-download="wait">下载州级 CSV</button></div></article>
+        <article class="panel source-card"><p class="eyebrow">供肾分布 · OSR</p><h2>已故捐献肾脏回收</h2><p>使用 2026 年 7 月发布的 OPO 汇总表 C1 和 G1。回收供移植量为 2025 年回收后已用于移植和未用于移植的肾脏数之和。覆盖 55 家 OPO，单位为肾脏。此统计为历史回顾，现场可用供肾由授权分配系统记录。</p><div class="source-links"><a href="https://srtr.hrsa.gov/Archives/OSRdownloads/final_tables/OSR_final_tables2605.xlsx" target="_blank" rel="noopener">SRTR 原表</a><a href="https://srtr.hrsa.gov/transplant-professionals/organ-procurement-organization-report/technical-methods-for-the-opo-specific-reports/" target="_blank" rel="noopener">OSR 统计方法</a><button type="button" class="action" data-download="supply">下载 OPO CSV</button></div></article>
+        <article class="panel source-card"><p class="eyebrow">地图</p><h2>州界与捐献服务区</h2><p>将 SRTR 表 G1 的县级 FIPS 代码匹配到美国人口普查局的县界数据，按 OPO 合并。共享县用斜线标出。总览圆点放在 OPO 主要服务区的几何中心，圆面积随回收量增加；阿拉斯加、夏威夷和波多黎各使用插图。</p><div class="source-links"><a href="https://github.com/topojson/us-atlas" target="_blank" rel="noopener">US Atlas 地图边界</a><a href="https://karpathy.ai/usaciv/" target="_blank" rel="noopener">交互参考 · usaciv</a></div></article>
+        <article class="panel source-card"><p class="eyebrow">风险模拟</p><h2>动态竞争风险</h2><p>模拟中的三条曲线分别代表接受安置、未使用和仍在流程中。示意参数随选中时间点已经发生的合成事件变化，三项概率之和为 100%。站点未加载经过训练的论文模型，也未接入个体或实时数据。</p><div class="source-links"><a href="https://doi.org/10.1287/msom.2025.0444" target="_blank" rel="noopener">Köse et al. 论文</a><a href="https://srtr.hrsa.gov/requesting-data/data-requests/" target="_blank" rel="noopener">申请研究数据</a></div></article>
+      </div>
+    </section>
+  </main>
+  <footer><span>Kidney Atlas</span><span>美国肾移植公开数据与研究可视化</span></footer>
+</body>
+</html>
